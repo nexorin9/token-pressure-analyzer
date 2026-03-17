@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Pressure Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+      font-size: 2em;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+
+    .panel h2 {
+      color: #333;
+      margin-bottom: 16px;
+      font-size: 1.2em;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 8px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      color: #555;
+      font-weight: 500;
+    }
+
+    .form-group textarea {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: vertical;
+      min-height: 100px;
+      transition: border-color 0.3s;
+    }
+
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .form-group select {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      background: white;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.3s, transform 0.2s;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+      transform: translateY(-2px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      background: white;
+      color: #667eea;
+      border: 2px solid #667eea;
+    }
+
+    .btn-outline:hover {
+      background: #f8f9ff;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: #f8f9ff;
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .stat-card .title {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+      font-size: 24px;
+      font-weight: 700;
+      color: #667eea;
+    }
+
+    .results-section {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      margin-top: 20px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin-bottom: 20px;
+    }
+
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(102, 126, 234, 0.9);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .loading-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top: 4px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .token-list {
+      margin-top: 20px;
+    }
+
+    .token-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: #f8f9ff;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .token-item .token {
+      font-family: 'Consolas', monospace;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .token-item .probability {
+      color: #667eea;
+      font-weight: 600;
+    }
+
+    .token-progress {
+      height: 8px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .token-progress .bar {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      border-radius: 4px;
+    }
+
+    .file-upload {
+      margin-top: 16px;
+    }
+
+    .file-upload input[type="file"] {
+      display: none;
+    }
+
+    .file-upload label {
+      display: block;
+      padding: 12px;
+      border: 2px dashed #e0e0e0;
+      border-radius: 8px;
+      text-align: center;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .file-upload label:hover {
+      border-color: #667eea;
+      color: #667eea;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .tab-btn {
+      padding: 10px 20px;
+      border: none;
+      background: #f8f9ff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: #888;
+      transition: all 0.3s;
+    }
+
+    .tab-btn.active {
+      background: #667eea;
+      color: white;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @media (max-width: 768px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Token Pressure Analyzer</h1>
+
+    <div class="main-grid">
+      <!-- 输入面板 -->
+      <div class="panel">
+        <h2>输入配置</h2>
+
+        <div class="form-group">
+          <label for="promptInput">Prompt 输入</label>
+          <textarea id="promptInput" placeholder="输入你的 prompt...">请分析以下内容的语义压力</textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="modelSelect">模型</label>
+          <select id="modelSelect">
+            <option value="gpt-4">GPT-4</option>
+            <option value="gpt-4-turbo">GPT-4 Turbo</option>
+            <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="maxTokens">最大 Token 数</label>
+          <select id="maxTokens">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="apiKeyInput">API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="sk-..." style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;">
+        </div>
+
+        <div class="file-upload">
+          <label for="fileInput">
+            📂 或从文件上传 Prompt
+            <input type="file" id="fileInput" accept=".txt,.md">
+          </label>
+        </div>
+
+        <button class="btn" id="analyzeBtn">开始分析</button>
+        <button class="btn btn-outline" id="analyzeVariantsBtn" style="margin-top: 12px;">分析变体</button>
+      </div>
+
+      <!-- 结果面板 -->
+      <div class="results-section">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="summary">摘要</button>
+          <button class="tab-btn" data-tab="tokens">Token 概率</button>
+          <button class="tab-btn" data-tab="metrics">指标</button>
+        </div>
+
+        <!-- 摘要标签页 -->
+        <div id="summary" class="tab-content active">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="title">熵 (Entropy)</div>
+              <div class="value" id="entropyValue">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">Gini 系数</div>
+              <div class="value" id="giniValue">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">Top-K 稳定性</div>
+              <div class="value" id="topKValue">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">信心度</div>
+              <div class="value" id="confidenceValue">-</div>
+            </div>
+          </div>
+
+          <div class="chart-container">
+            <canvas id="entropyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Token 标签页 -->
+        <div id="tokens" class="tab-content">
+          <div class="chart-container">
+            <canvas id="tokensChart"></canvas>
+          </div>
+          <div class="token-list" id="tokenList">
+            <!-- Token 列表将在这里生成 -->
+          </div>
+        </div>
+
+        <!-- 指标标签页 -->
+        <div id="metrics" class="tab-content">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="title">Prompt Tokens</div>
+              <div class="value" id="promptTokens">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">Completion Tokens</div>
+              <div class="value" id="completionTokens">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">总 Token 数</div>
+              <div class="value" id="totalTokens">-</div>
+            </div>
+            <div class="stat-card">
+              <div class="title">Top-1 概率</div>
+              <div class="value" id="top1Prob">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变体对比面板 -->
+    <div class="panel" style="margin-top: 20px;">
+      <h2>变体对比</h2>
+      <div id="variantsList">
+        <p style="color: #888; text-align: center;">分析多个变体来比较语义压力</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <script>
+    // 全局变量
+    let currentResult = null;
+    let entropyChart = null;
+    let tokensChart = null;
+
+    // DOM 元素
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const analyzeVariantsBtn = document.getElementById('analyzeVariantsBtn');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    // 选项卡切换
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabButtons.forEach(b => b.classList.remove('active'));
+        tabContents.forEach(c => c.classList.remove('active'));
+
+        btn.classList.add('active');
+        const tabId = btn.dataset.tab;
+        document.getElementById(tabId).classList.add('active');
+      });
+    });
+
+    // 加载/卸载遮罩
+    function setLoading(isLoading) {
+      if (isLoading) {
+        loadingOverlay.classList.add('active');
+      } else {
+        loadingOverlay.classList.remove('active');
+      }
+    }
+
+    // 显示结果
+    function displayResults(result) {
+      const analysis = result.analysis;
+
+      // 更新统计卡片
+      document.getElementById('entropyValue').textContent = analysis.entropy.toFixed(4);
+      document.getElementById('giniValue').textContent = analysis.gini.toFixed(4);
+      document.getElementById('topKValue').textContent = analysis.topKConsistency.toFixed(4);
+      document.getElementById('confidenceValue').textContent = analysis.confidenceScore.toFixed(4);
+      document.getElementById('promptTokens').textContent = result.llmResult.usage.prompt_tokens;
+      document.getElementById('completionTokens').textContent = result.llmResult.usage.completion_tokens;
+      document.getElementById('totalTokens').textContent = result.llmResult.usage.total_tokens;
+      document.getElementById('top1Prob').textContent = analysis.top1Probability.toFixed(4);
+
+      // 生成 Token 列表
+      const tokenList = document.getElementById('tokenList');
+      tokenList.innerHTML = result.llmResult.tokens.map((token, index) => {
+        const prob = Math.exp(token.logprob);
+        return `
+          <div class="token-item">
+            <div>
+              <span class="token">${token.token}</span>
+            </div>
+            <div style="text-align: right;">
+              <span class="probability">${(prob * 100).toFixed(2)}%</span>
+              <div class="token-progress">
+                <div class="bar" style="width: ${Math.min(prob * 100, 100)}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 更新图表
+      updateCharts(result);
+    }
+
+    // 更新图表
+    function updateCharts(result) {
+      const tokens = result.llmResult.tokens.slice(0, 10);
+
+      // 熵值趋势图
+      const entropyCtx = document.getElementById('entropyChart').getContext('2d');
+      if (entropyChart) entropyChart.destroy();
+
+      entropyChart = new Chart(entropyCtx, {
+        type: 'bar',
+        data: {
+          labels: tokens.map((_, i) => `Token ${i + 1}`),
+          datasets: [{
+            label: '熵值',
+            data: tokens.map(() => result.analysis.entropy),
+            backgroundColor: 'rgba(102, 126, 234, 0.7)',
+            borderColor: 'rgba(102, 126, 234, 1)',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+
+      // Token 概率图
+      const tokensCtx = document.getElementById('tokensChart').getContext('2d');
+      if (tokensChart) tokensChart.destroy();
+
+      tokensChart = new Chart(tokensCtx, {
+        type: 'bar',
+        data: {
+          labels: tokens.map(t => t.token),
+          datasets: [{
+            label: '概率',
+            data: tokens.map(t => Math.exp(t.logprob)),
+            backgroundColor: 'rgba(118, 75, 162, 0.7)',
+            borderColor: 'rgba(118, 75, 162, 1)',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, max: 1 }
+          }
+        }
+      });
+    }
+
+    // 分析单个 prompt
+    async function analyzePrompt() {
+      const prompt = document.getElementById('promptInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      const maxTokens = parseInt(document.getElementById('maxTokens').value);
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
+
+      if (!prompt) {
+        alert('请输入 prompt');
+        return;
+      }
+
+      if (!apiKey) {
+        alert('请输入 API Key');
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt, model, maxTokens, apiKey })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || '分析失败');
+        }
+
+        currentResult = result;
+        displayResults(result);
+      } catch (error) {
+        alert('分析失败: ' + error.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // 分析变体
+    async function analyzeVariants() {
+      const basePrompt = document.getElementById('promptInput').value.trim();
+      const model = document.getElementById('modelSelect').value;
+      const maxTokens = parseInt(document.getElementById('maxTokens').value);
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
+
+      if (!basePrompt) {
+        alert('请输入 prompt');
+        return;
+      }
+
+      if (!apiKey) {
+        alert('请输入 API Key');
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        const response = await fetch('/api/analyze-variants', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ basePrompt, model, maxTokens, apiKey })
+        });
+
+        const results = await response.json();
+
+        if (!response.ok) {
+          throw new Error(results.error || '分析失败');
+        }
+
+        // 显示变体对比
+        const variantsList = document.getElementById('variantsList');
+        variantsList.innerHTML = results.map((result, index) => `
+          <div class="token-item">
+            <span class="token">变体 ${index + 1}</span>
+            <span class="probability">熵: ${result.analysis.entropy.toFixed(4)}</span>
+          </div>
+        `).join('');
+
+        // 使用第一个结果显示详细信息
+        currentResult = results[0];
+        displayResults(results[0]);
+      } catch (error) {
+        alert('分析失败: ' + error.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // 事件监听
+    analyzeBtn.addEventListener('click', analyzePrompt);
+    analyzeVariantsBtn.addEventListener('click', analyzeVariants);
+
+    // 文件上传处理
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('promptInput').value = e.target.result;
+      };
+      reader.readAsText(file);
+    });
+
+    // 上传文件
+    async function uploadFile(file) {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      setLoading(true);
+
+      try {
+        const response = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          document.getElementById('promptInput').value = result.prompt;
+        } else {
+          alert('上传失败: ' + result.error);
+        }
+      } catch (error) {
+        alert('上传失败: ' + error.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>

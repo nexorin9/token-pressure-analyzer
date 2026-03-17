@@ -1,0 +1,36 @@
+{
+  "name": "token-pressure-analyzer",
+  "version": "1.0.0",
+  "description": "分析 LLM Token 概率分布，量化 prompt 的'语义引导力'或'语义压力'",
+  "main": "dist/cli.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/cli.js",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "bin": {
+    "token-pressure": "./dist/cli.js"
+  },
+  "keywords": [
+    "llm",
+    "token",
+    "analysis",
+    "nlp",
+    "prompt"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0"
+  },
+  "dependencies": {
+    "commander": "^12.0.0",
+    "openai": "^4.20.0",
+    "dotenv": "^16.4.0"
+  }
+}
